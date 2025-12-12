@@ -1,0 +1,243 @@
+```md
+# ========================================
+# ANDROID PROJECT RULES (Kotlin + Coroutines + MVVM + Clean Architecture)
+# ========================================
+
+## PROJECT TECH STACK
+- Android + Kotlin
+- XML Views (NOT Jetpack Compose) + ViewBinding
+- MVVM Architecture
+- Clean Architecture (domain / data / presentation)
+- Kotlin Coroutines + Flow
+- DI: Koin
+- Navigation Component
+- Retrofit + OkHttp + Ksp + Kotlinx Serialization json/Gson
+- Room
+- Gradle Kotlin DSL
+- Unit tests & UI tests
+- Glide
+# ========================================
+# GLOBAL CODE STYLE RULES
+# ========================================
+- Follow Kotlin official style.
+- Prefer readable names; avoid abbreviations.
+- Avoid magic numbers or strings; use constants.
+- Prefer extension functions for view utilities.
+- Functions should be pure whenever possible.
+
+# ========================================
+# CLEAN ARCHITECTURE LAYERING
+# ========================================
+
+# domain/
+- entities (pure Kotlin models)
+- usecases (business logic)
+- repository interfaces
+
+# data/
+- repository implementations
+- local datasources (Room)
+- remote datasources (Retrofit)
+- DTOs + mapping to domain models
+
+# presentation/
+- viewmodels (NO Android context)
+- ui (activities, fragments, adapters, xml)
+- state management (Flow/StateFlow)
+
+# LAYER ACCESS RULES
+- domain has no dependency on Android framework
+- presentation cannot depend on data directly
+- all data access must go through usecases
+- no business logic in Activities/Fragments
+
+# ========================================
+# COROUTINES & FLOW RULES
+# ========================================
+- ViewModel uses viewModelScope only.
+- Prefer Flow over LiveData unless needed.
+- No GlobalScope.
+- Use:
+  - Dispatchers.IO for DB/network
+  - Dispatchers.Default for CPU work
+  - Dispatchers.Main only in UI
+- Wrap calls with runCatching or sealed error types.
+- Inject dispatchers for testing.
+
+# ========================================
+# NETWORK RULES
+# ========================================
+- Retrofit responses return DTOs only.
+- Map DTO → domain in data layer.
+- Always wrap API result:
+
+```
+sealed class NetWorkResult<T>(
+    val status: ApiStatus,
+    val data: T? = null,
+    val message: String? = null
+) {
+
+    data class Success<T>(val _data: T?) :
+        NetWorkResult<T>(status = ApiStatus.SUCCESS, data = _data, message = null)
+
+    data class Error<T>(val exception: String, val code: String = "-1") :
+        NetWorkResult<T>(status = ApiStatus.ERROR, message = exception)
+
+    data class Loading<T>(val isLoading: Boolean) : NetWorkResult<T>(status = ApiStatus.LOADING)
+
+    data class NoNetwork<T>(val exception: String = "") :
+        NetWorkResult<T>(status = ApiStatus.NO_NETWORK, message = "No Network")
+
+    data class AccountExpired<T>(val exception: String = "") :
+        NetWorkResult<T>(status = ApiStatus.ACCOUNT_EXPIRED, message = "Account Expired")
+
+    data class JobCancelled<T>(val exception: String = ""): NetWorkResult<T>(status = ApiStatus.CANCELLED, message = "job cancelled")
+}
+
+enum class ApiStatus {
+    SUCCESS,
+    ERROR,
+    LOADING,
+    NO_NETWORK,
+    ACCOUNT_EXPIRED,
+    CANCELLED
+}
+```
+# ========================================
+# ROOM / DATABASE RULES
+# ========================================
+- Room entities belong only in data layer.
+- Map entities to domain models.
+- Use suspend functions or Flow in DAOs.
+- No business logic in DAO.
+
+# ========================================
+# UI / XML VIEW RULES
+# ========================================
+- Use ViewBinding (no synthetic imports).
+- Activities only host navigation or containers.
+- Fragments handle:
+  - binding views
+  - subscribing to ViewModel
+  - user interactions
+- No data fetching directly from fragments.
+- RecyclerView adapters must be stateless and use DiffUtil.
+
+# ========================================
+# MVVM RULES
+# ========================================
+- ViewModel exposes StateFlow UI state:
+```
+private val _uiState = MutableStateFlow(UiState())
+val uiState = _uiState.asStateFlow()
+```
+- UI events via Channel or SharedFlow:
+```
+sealed interface UiEvent {
+    data object NavigateBack : UiEvent
+    data class ShowToast(val msg: String) : UiEvent
+}
+```
+
+# ========================================
+# USECASE RULES
+# ========================================
+- One usecase = one business action.
+- Format:
+```
+class LoginUseCase @Inject constructor(
+    private val repo: UserRepository
+) {
+    suspend operator fun invoke(params: Params): ResultType
+}
+```
+- Presentation depends on usecases only, not repositories.
+
+# ========================================
+# KOIN DI RULES
+# ========================================
+
+## Koin Modules Structure
+```
+di/
+    AppModule.kt
+    NetworkModule.kt
+    DatabaseModule.kt
+    RepositoryModule.kt
+    UseCaseModule.kt
+    ViewModelModule.kt
+```
+
+## Koin Syntax Rules
+- Use `single {}` for repositories, retrofit, databases.
+- Use `factory {}` for usecases.
+- Use `viewModel {}` for ViewModels.
+- Example:
+```
+val viewModelModule = module {
+    viewModel { LoginViewModel(get(), get()) }
+}
+```
+
+## Koin Start Rules
+- Application initializes DI:
+```
+startKoin {
+    androidContext(this@App)
+    modules(appModule, networkModule, repositoryModule, useCaseModule, viewModelModule)
+}
+```
+
+
+## Koin in Activity
+- ViewModel injection:
+```
+private val viewModel: LoginViewModel by viewModel()
+```
+
+## Koin in Fragments
+- ViewModel injection:
+```
+if viewModel already inject by activity then:
+	private val viewModel: LoginViewModel by activityViewModel()
+	this can make sure fragment use the same viewmodel instance from activity, and share activity state.
+else
+	private val viewModel: LoginViewModel by viewModel()
+```
+
+# ========================================
+# TESTING RULES
+# ========================================
+- Use runTest for coroutines.
+- Test ViewModel with fake repos/usecases.
+- Mock only interfaces (MockK preferred).
+- Koin test modules use:
+```
+koinTest {
+    modules(testModule)
+}
+```
+
+# ========================================
+# GRADLE RULES
+# ========================================
+- Use Kotlin DSL.
+- Centralize dependencies in version catalog.
+- Keep build logic DRY using convention plugins.
+
+# ========================================
+# CURSOR AI BEHAVIOR RULES
+# ========================================
+When generating or modifying code:
+- Follow all architecture rules above.
+- ALWAYS output complete files with imports.
+- NEVER write business logic in fragments/activities.
+- NEVER put Android classes in domain layer.
+- ALWAYS use Kotlin best practices.
+- ALWAYS generate readable, maintainable code.
+
+# ========================================
+# END
+# ========================================
+```
